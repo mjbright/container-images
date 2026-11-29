@@ -1,4 +1,25 @@
 
+# PROGRESS:
+
+## TODO multi-arch builds:
+drwxr-xr-x   7 mjb  staff  224  1 Aug  2024 httpd.py/
+drwxr-xr-x  15 mjb  staff  480  1 Aug  2024 labs.py/
+drwxr-xr-x   7 mjb  staff  224  1 Aug  2024 mkdocs.py/
+drwxr-xr-x  20 mjb  staff  640  1 Aug  2024 simple-webslides.py/
+drwxr-xr-x  11 mjb  staff  352  1 Aug  2024 kubectl-proxy/
+drwxr-xr-x   7 mjb  staff  224  1 Aug  2024 kube-python-client/
+drwxrwxr-x   5 mjb  staff  160  1 Aug  2024 ubuntu-plus-packages/
+drwxr-xr-x  11 mjb  staff  352  2 Aug  2024 ubuntu-sshd/
+drwxr-xr-x@  4 mjb  staff  128 30 Oct  2025 mkdocs-material/
+drwxr-xr-x@  9 mjb  staff  288  4 Aug 11:46 kube-tools/
+
+drwxr-xr-x@  3 mjb  staff   96  5 Dec  2025 ARCHIVED/
+
+## DONE multi-arch builds:
+drwxr-xr-x@ 14 mjb  staff  448 25 Nov 20:16 demo-images.go/
+drwxr-xr-x  26 mjb  staff  832 25 Nov 22:04 flask-redis-microservice.py/
+drwxr-xr-x  21 mjb  staff  672 25 Nov 22:34 k8s-demo.py/
+
 # TODO: Integrate "docker build" tips from
 - https://blog.devops.dev/your-docker-image-is-1-2-gb-because-you-stopped-reading-tutorials-in-2019-e31b314b14de
 - https://docs.google.com/document/d/1B7cxXsEwQJY9sW5ROeo5S5fxAniJ6n-eznCXqSKXX3E/edit?tab=t.0

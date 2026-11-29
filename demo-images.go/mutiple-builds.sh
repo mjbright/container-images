@@ -9,12 +9,14 @@ action=build-push
 namespace="${DOCKERHUB_NAMESPACE:-}"
 platform_csv="${PLATFORMS:-linux/amd64,linux/arm64}"
 group_csv="${GROUPS_TO_BUILD:-k8s,docker}"
-variant_csv="${VARIANTS:-scratch,alpine}"
+variant_csv="${VARIANTS:-scratch,alpine,debian}"
 version_csv="${VERSIONS:-1,2,3,4,5,6}"
 progress="${PROGRESS:-plain}"
 dry_run=false
 go_image="${GO_IMAGE:-golang:1.27.4-alpine3.24}"
 alpine_image="${ALPINE_IMAGE:-alpine:3.24.4}"
+#debian_image="${DEBIAN_IMAGE:-debian:trixie-slim}"
+debian_image="${DEBIAN_IMAGE:-debian:trixie}"
 build_date="${DATE_VERSION:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 build_info="${BUILD_INFO:-demo-images Finch build}"
 source_revision="${SOURCE_REVISION:-unknown}"
@@ -31,7 +33,7 @@ usage() {
         '  --namespace NAME    Docker Hub user/organization (required, or DOCKERHUB_NAMESPACE)' \
         '  --platforms LIST    Default: linux/amd64,linux/arm64; aarch64 maps to arm64' \
         '  --groups LIST       k8s,docker (default: both)' \
-        '  --variants LIST     scratch,alpine (default: both)' \
+        '  --variants LIST     scratch,alpine,debian (default: all)' \
         '  --versions LIST     1,2,3,4,5,6 (default: all six colours)' \
         '  --progress MODE     auto,plain,tty (default: plain)' \
         '  --dry-run           Print commands without invoking Finch or logging in' \
@@ -108,7 +110,7 @@ validate_list() {
     shift
     for item in "$@"; do
         case "$kind:$item" in
-            group:k8s|group:docker|variant:scratch|variant:alpine|version:[1-6]) ;;
+            group:k8s|group:docker|variant:scratch|variant:alpine|variant:debian|version:[1-6]) ;;
             *) die "Invalid $kind: $item" ;;
         esac
         case ",$seen," in *",$item,"*) die "Duplicate $kind: $item" ;; esac
@@ -135,6 +137,9 @@ select_image() {
     if [[ "$variant" == alpine ]]; then
         tag="alpine$version"
         runtime_image="$alpine_image"
+    elif [[ "$variant" == debian ]]; then
+        tag="debian$version"
+        runtime_image="$debian_image"
     fi
     image="docker.io/$namespace/$repository:$tag"
     picture="static/img.$image_group/${image_group}_$colour"
@@ -150,6 +155,7 @@ run_command() {
         printf '%q ' "$@"
         printf '\n'
     else
+	last_command="$@"
         "$@"
     fi
 }
@@ -211,10 +217,17 @@ if [[ "$action" == build || "$action" == build-push ]]; then
                 for platform in "${platform_items[@]}"; do
                     platform_tag_name="$(platform_tag "$image" "$platform")"
                     printf 'Build %s [%s]\n' "$platform_tag_name" "$platform"
+
+		    case $variant in
+		        debian) Dockerfile=Dockerfile.debian;;
+		        alpine) Dockerfile=Dockerfile.alpine;;
+		             *) Dockerfile=Dockerfile.scratch;;
+		    esac
+
                     run_command finch build \
                         --platform "$platform" \
                         --progress "$progress" \
-                        --file "$project_dir/Dockerfile" \
+                        --file "$project_dir/$Dockerfile" \
                         --tag "$platform_tag_name" \
                         --build-arg "GO_IMAGE=$go_image" \
                         --build-arg "RUNTIME_IMAGE=$runtime_image" \
@@ -227,7 +240,8 @@ if [[ "$action" == build || "$action" == build-push ]]; then
                         --build-arg "BUILD_INFO=$build_info" \
                         --build-arg "SOURCE_REVISION=$source_revision" \
                         --build-arg "SOURCE_URL=$source_url" \
-                        "$project_dir"
+                        "$project_dir" || die "finch build falied: $last_command"
+
                 done
             done
         done
