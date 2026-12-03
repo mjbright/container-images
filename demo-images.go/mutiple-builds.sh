@@ -9,7 +9,7 @@ action=build-push
 namespace="${DOCKERHUB_NAMESPACE:-}"
 platform_csv="${PLATFORMS:-linux/amd64,linux/arm64}"
 group_csv="${GROUPS_TO_BUILD:-k8s,docker}"
-variant_csv="${VARIANTS:-scratch,alpine,debian}"
+variant_csv="${VARIANTS:-scratch,alpine,debian,distroless}"
 version_csv="${VERSIONS:-1,2,3,4,5,6}"
 progress="${PROGRESS:-plain}"
 dry_run=false
@@ -17,6 +17,7 @@ go_image="${GO_IMAGE:-golang:1.27.4-alpine3.24}"
 alpine_image="${ALPINE_IMAGE:-alpine:3.24.4}"
 #debian_image="${DEBIAN_IMAGE:-debian:trixie-slim}"
 debian_image="${DEBIAN_IMAGE:-debian:trixie}"
+distroless_image="${DISTROLESS_IMAGE:-gcr.io/distroless/static-debian13}"
 build_date="${DATE_VERSION:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 build_info="${BUILD_INFO:-demo-images Finch build}"
 source_revision="${SOURCE_REVISION:-unknown}"
@@ -33,7 +34,7 @@ usage() {
         '  --namespace NAME    Docker Hub user/organization (required, or DOCKERHUB_NAMESPACE)' \
         '  --platforms LIST    Default: linux/amd64,linux/arm64; aarch64 maps to arm64' \
         '  --groups LIST       k8s,docker (default: both)' \
-        '  --variants LIST     scratch,alpine,debian (default: all)' \
+        '  --variants LIST     scratch,alpine,debian,distroless (default: all)' \
         '  --versions LIST     1,2,3,4,5,6 (default: all six colours)' \
         '  --progress MODE     auto,plain,tty (default: plain)' \
         '  --dry-run           Print commands without invoking Finch or logging in' \
@@ -110,7 +111,7 @@ validate_list() {
     shift
     for item in "$@"; do
         case "$kind:$item" in
-            group:k8s|group:docker|variant:scratch|variant:alpine|variant:debian|version:[1-6]) ;;
+            group:k8s|group:docker|variant:scratch|variant:distroless|variant:alpine|variant:debian|version:[1-6]) ;;
             *) die "Invalid $kind: $item" ;;
         esac
         case ",$seen," in *",$item,"*) die "Duplicate $kind: $item" ;; esac
@@ -140,6 +141,9 @@ select_image() {
     elif [[ "$variant" == debian ]]; then
         tag="debian$version"
         runtime_image="$debian_image"
+    elif [[ "$variant" == distroless ]]; then
+        tag="d$version"
+        runtime_image="$distroless_image"
     fi
     image="docker.io/$namespace/$repository:$tag"
     picture="static/img.$image_group/${image_group}_$colour"
@@ -221,6 +225,7 @@ if [[ "$action" == build || "$action" == build-push ]]; then
 		    case $variant in
 		        debian) Dockerfile=Dockerfile.debian;;
 		        alpine) Dockerfile=Dockerfile.alpine;;
+		        distroless) Dockerfile=Dockerfile.distroless;;
 		             *) Dockerfile=Dockerfile.scratch;;
 		    esac
 
