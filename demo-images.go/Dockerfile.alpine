@@ -31,7 +31,7 @@ COPY static/img.${IMAGE_GROUP}/ /app/static/img.${IMAGE_GROUP}/
 # /map historically expects this shared path, regardless of logo group.
 COPY static/img.kubernetes/mapascii.txt /app/static/img/mapascii.txt
 
-RUN apk update && echo "This is an Alpine-based image" && apk add curl wget bind tcpdump
+RUN apk update && echo "This is an Alpine-based image" && apk add curl wget bind tcpdump libcap-utils
 
 ARG IMAGE_NAME_VERSION=local/demo:dev
 ARG IMAGE_VERSION=dev
