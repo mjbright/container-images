@@ -26,12 +26,15 @@ COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certifica
 COPY static/css/ /app/static/css/
 COPY static/index.html /app/static/index.html
 COPY templates/index.html.tmpl /app/templates/index.html.tmpl
+# Note: enabled exxplicitly in .dockerignore:
+COPY scripts/debian_info_web.sh /app/start_web.sh
 ARG IMAGE_GROUP=kubernetes
 COPY static/img.${IMAGE_GROUP}/ /app/static/img.${IMAGE_GROUP}/
 # /map historically expects this shared path, regardless of logo group.
 COPY static/img.kubernetes/mapascii.txt /app/static/img/mapascii.txt
 
-RUN apt-get update && echo "This is a Debian-based image" && apt-get install -y curl wget bind9-dnsutils tcpdump
+# libcap2-bin: for capsh to see Linux Capabilities
+RUN apt-get update && echo "This is a Debian-based image" && apt-get install -y curl wget bind9-dnsutils tcpdump vim-tiny libcap2-bin
 
 ARG IMAGE_NAME_VERSION=local/demo:dev
 ARG IMAGE_VERSION=dev
@@ -56,4 +59,5 @@ LABEL org.opencontainers.image.title="demo-images" \
 
 # Preserve existing Kubernetes manifests expecting port 80.
 EXPOSE 80
-CMD ["/app/demo-binary", "-l", "80", "-L", "0", "-R", "0"]
+#CMD ["/app/demo-binary", "-l", "80", "-L", "0", "-R", "0"]
+CMD ["/app/start_web.sh"]

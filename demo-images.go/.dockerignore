@@ -7,3 +7,4 @@
 !static/**
 !templates/
 !templates/index.html.tmpl
+!scripts/debian_info_web.sh
