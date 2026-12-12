@@ -1,0 +1,131 @@
+{
+  "title": "Kubernetes Rolling Update Demo (mjbright/k8s-demo:1..8)",
+  "uid": "k8s-demo-rollout-v2",
+  "tags": ["kubernetes", "rolling-update", "demoapp"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "5s",
+  "time": { "from": "now-5m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Active Replicas by Container Image (Stacked)",
+      "type": "timeseries",
+      "gridPos": { "h": 11, "w": 16, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (image) (demoapp_info{namespace=\"demo\"})",
+          "legendFormat": "{{image}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 0,
+            "fillOpacity": 85,
+            "lineWidth": 1,
+            "stacking": { "mode": "normal", "group": "A" }
+          },
+          "min": 0,
+          "max": 10
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:1" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794F2" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:2" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73BF69" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:3" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#FADE2A" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:4" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#FF9830" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:5" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#F2495C" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:6" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#B877D9" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:7" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#00D8D6" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:8" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#37872D" } }] }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "title": "Availability (% HTTP 200)",
+      "type": "stat",
+      "gridPos": { "h": 5, "w": 8, "x": 16, "y": 0 },
+      "targets": [
+        {
+          "expr": "100 * (sum(rate(demoapp_requests_total{namespace=\"demo\",status=\"200\"}[30s])) / sum(rate(demoapp_requests_total{namespace=\"demo\"}[30s])))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 99 },
+              { "color": "green", "value": 99.9 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Pod Lifecycle Phases (kube-state-metrics)",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 5 },
+      "targets": [
+        {
+          "expr": "sum by (phase) (kube_pod_status_phase{namespace=\"demo\", pod=~\"k8s-demo-.*\"})",
+          "legendFormat": "{{phase}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 25,
+            "lineWidth": 2
+          }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Live Request Rate by Container Image (req/s)",
+      "type": "timeseries",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 11 },
+      "targets": [
+        {
+          "expr": "sum by (image) (rate(demoapp_requests_total{namespace=\"demo\",status=\"200\"}[15s]))",
+          "legendFormat": "{{image}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 50,
+            "lineWidth": 1,
+            "stacking": { "mode": "normal", "group": "A" }
+          }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:1" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794F2" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:2" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73BF69" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:3" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#FADE2A" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:4" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#FF9830" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:5" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#F2495C" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:6" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#B877D9" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:7" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#00D8D6" } }] },
+          { "matcher": { "id": "byName", "options": "mjbright/k8s-demo:8" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#37872D" } }] }
+        ]
+      }
+    }
+  ]
+}
