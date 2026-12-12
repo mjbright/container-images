@@ -34,7 +34,7 @@ COPY static/img.${IMAGE_GROUP}/ /app/static/img.${IMAGE_GROUP}/
 COPY static/img.kubernetes/mapascii.txt /app/static/img/mapascii.txt
 
 # libcap2-bin: for capsh to see Linux Capabilities
-RUN apt-get update && echo "This is a Debian-based image" && apt-get install -y curl wget bind9-dnsutils tcpdump vim-tiny libcap2-bin
+RUN apt-get update && echo "This is a Debian-based image" && apt-get install -y curl wget bind9-dnsutils tcpdump vim-tiny libcap2-bin procps util-linux
 
 ARG IMAGE_NAME_VERSION=local/demo:dev
 ARG IMAGE_VERSION=dev

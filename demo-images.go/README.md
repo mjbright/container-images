@@ -4,6 +4,34 @@ Kubernetes/Docker demo HTTP server, preserving the original numbered demo images
 Build Linux AMD64 and ARM64 images with Finch and publish one Docker Hub tag per
 demo variant as an OCI Image Index. `aarch64` is normalized to OCI `arm64`.
 
+# Features:
+
+Includes k8s-demo and docker-demo flavours using different .txt and .png images.
+
+### mjbright/k8s-demo:<N>
+
+Simple "web server" listening on port 80 by default
+    No shell or other Unix utilities
+
+### mjbright/k8s-demo:alpine<N>
+
+Simple "web server" listening on port 80 by default
+Based on alpine linux
+Includes:
+- sh, bash, tiny-vi, tree, pstree
+- lsns, capsh
+- curl, wget, dig, nslookup, tcpdump
+
+### mjbright/k8s-demo:debian<N>
+
+Simple "web server" listening on port 80 by default
+Based on alpine linux
+Includes:
+- sh, bash, vim, tree, pstree
+- lsns, capsh
+- curl, wget, dig, nslookup, tcpdump
+
+
 ## Quick start on macOS
 
 Install [Finch](https://runfinch.com/docs/getting-started/installing-finch/),

@@ -33,5 +33,5 @@ case "$1" in
   *) # Normal build with defaults:
     pwd
     BUILD; exit;;
-fi
+esac
 

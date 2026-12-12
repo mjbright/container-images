@@ -1,0 +1,37 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    run: test-1
+  name: test-1
+spec:
+  containers:
+  - image: mjbright/k8s-demo:1
+    imagePullPolicy: Always
+    name: test-1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    run: test-debian1
+  name: test-debian1
+spec:
+  containers:
+  - image: mjbright/k8s-demo:debian1
+    imagePullPolicy: Always
+    name: test-debian1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    run: test-alpine1
+  name: test-alpine1
+spec:
+  containers:
+  - image: mjbright/k8s-demo:alpine1
+    imagePullPolicy: Always
+    name: test-alpine1
+
