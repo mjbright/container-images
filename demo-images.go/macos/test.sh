@@ -11,7 +11,7 @@ set +x
 
 echo "Launching binary: now use 'curl -s 127.0.0.1:80' from another terminal"
 set -x
-./macos_tests/demo-images
+./macos/demo-images
 exit 250
 
 #ARG DATE_VERSION=unknown
