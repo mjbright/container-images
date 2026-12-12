@@ -1,6 +1,2 @@
-.build/
-demo-binary
-*.log
-.DS_Store
-.env
-.env.*
+# Don't archive macOs binary:
+**/demo-images
