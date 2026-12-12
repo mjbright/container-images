@@ -9,16 +9,16 @@ FORMAT() {
 }
 
 CHECK() {
-    curl -v  127.0.0.1:82/startz |& grep -iE "OK|Pass|fail|HTTP/.* " | FORMAT
-    curl -v  127.0.0.1:82/readyz |& grep -iE "OK|Pass|fail|HTTP/.* " | FORMAT
-    curl -v  127.0.0.1:82/healthz |& grep -iE "OK|Pass|fail|HTTP/.* " | FORMAT
+    curl -v  127.0.0.1:80/startz |& grep -iE "OK|Pass|fail|HTTP/.* " | FORMAT
+    curl -v  127.0.0.1:80/readyz |& grep -iE "OK|Pass|fail|HTTP/.* " | FORMAT
+    curl -v  127.0.0.1:80/healthz |& grep -iE "OK|Pass|fail|HTTP/.* " | FORMAT
 
 }
 
 CHECK1() {
-    curl -v  127.0.0.1:82/startz |& grep -iE "OK|Pass|fail|HTTP/.* "  | FORMAT
-    curl -v  127.0.0.1:82/readyz |& grep -iE "OK|Pass|fail|HTTP/.* "  | FORMAT
-    curl -v  127.0.0.1:82/healthz |& grep -iE "OK|Pass|fail|HTTP/.* "  | FORMAT
+    curl -v  127.0.0.1:80/startz |& grep -iE "OK|Pass|fail|HTTP/.* "  | FORMAT
+    curl -v  127.0.0.1:80/readyz |& grep -iE "OK|Pass|fail|HTTP/.* "  | FORMAT
+    curl -v  127.0.0.1:80/healthz |& grep -iE "OK|Pass|fail|HTTP/.* "  | FORMAT
 }
 
 if [ "$1" = "-loop" ]; then

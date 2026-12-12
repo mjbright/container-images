@@ -236,17 +236,17 @@ func formatRequest(r *http.Request) string {
 }
 
 // probeHandler returns 200 OK if the atomic flag is true, or 503 otherwise.
-func probeHandler(state *atomic.Bool, name string) http.HandlerFunc {
+func probeHandler(state *atomic.Bool, probeType string) http.HandlerFunc {
     return func(w http.ResponseWriter, r *http.Request) {
         // startupProbe case: (response to /statusz):
-        if name == "started" {
+        if probeType == "started" {
             if state.Load() {
                 w.WriteHeader(http.StatusOK)
-                fmt.Fprintf(w, "OK: %s\n", name)
+                fmt.Fprintf(w, "OK: %s\n", probeType)
                 return
             }
             w.WriteHeader(http.StatusServiceUnavailable)
-            fmt.Fprintf(w, "FAIL: not %s\n", name)
+            fmt.Fprintf(w, "FAIL: not %s\n", probeType)
             return
         }
 
@@ -260,11 +260,11 @@ func probeHandler(state *atomic.Bool, name string) http.HandlerFunc {
         // for other probe types: make the appropriate check:
         if state.Load() {
             w.WriteHeader(http.StatusOK)
-            fmt.Fprintf(w, "OK: %s\n", name)
+            fmt.Fprintf(w, "OK: %s\n", probeType)
             return
         }
         w.WriteHeader(http.StatusServiceUnavailable)
-        fmt.Fprintf(w, "FAIL: not %s\n", name)
+        fmt.Fprintf(w, "FAIL: not %s\n", probeType)
     }
 }
 
@@ -573,6 +573,18 @@ func waitOnProbe(probType string, seconds int, andDie bool) bool {
     return true
 }
 
+func completeProbe( probeType string ) {
+    label := "ERROR-UNKOWN"
+    url    := "/"
+    switch probeType {
+      case "started": { label="Startup";   url="/startz"; isStarted.Store(true); }
+      case "ready":   { label="Readiness"; url="/readyz"; isReady.Store(true);   }
+      case "live":    { label="Liveness";  url="/livez";  isLive.Store(true);    }
+    }
+
+    log.Println( fmt.Sprintf("[TIMER] %s complete: /%s -> 200 OK", label, url) )
+}
+
 // -----------------------------------
 // func: main
 func main() {
@@ -684,49 +696,6 @@ func main() {
         os.Exit(1)
     }
 
-/* XXXX
-    if startupSecs > 0 {
-        delay := time.Duration(startupSecs) * 1000 * time.Millisecond
-        log.Printf("[startup] Sleeping <%d> secs\n", startupSecs)
-        time.Sleep(delay)
-        started = true
-    } else {
-        started = true
-    }
-    if startupanddie {
-        log.Fatal("Dying once started")
-        os.Exit(2)
-    }
-
-    if livenessSecs > 0 {
-        //  Artificially sleep to simulate container initialization:
-        delay := time.Duration(livenessSecs) * 1000 * time.Millisecond
-        log.Printf("[liveness] Sleeping <%d> secs\n", livenessSecs)
-        time.Sleep(delay)
-        started = true
-    } else {
-        started = true
-    }
-    if liveanddie {
-        log.Fatal("Dying once live")
-        os.Exit(2)
-    }
-    if readinessSecs > 0 {
-            //  Artificially sleep to simulate application initialization:
-            delay := time.Duration(readinessSecs) * 1000 * time.Millisecond
-            log.Printf("[readiness] Sleeping <%d> secs\n", readinessSecs)
-            time.Sleep(delay)
-            ready = true
-    } else {
-            ready = true
-    }
-    if readyanddie {
-            log.Fatal("Dying once ready")
-            os.Exit(3)
-    }
-*/
-
-
     // ---- setup routes: -------------------------------------------------
 
     mux := http.NewServeMux()
@@ -735,42 +704,24 @@ func main() {
     readyDuration := time.Duration(readinessSecs) * time.Second
 
     // 1. Simulate startup completion after startupSecs seconds
+
+    if startupSecs == 0 { completeProbe( "started" ); }
     if startupSecs > 0 {
         time.AfterFunc( startDuration, func() {
-    	    log.Println("[TIMER] Startup complete: /startz -> 200 OK")
-            isStarted.Store(true)
+            completeProbe( "started" )
 
-            if livenessSecs > 0 {
-                time.AfterFunc( liveDuration, func() {
-    	            log.Println("[TIMER] Liveness complete: /healthz -> 200 OK")
-                    isLive.Store(true)
-                })
-            }
-            if readinessSecs > 0 {
-                time.AfterFunc( readyDuration, func() {
-    	            log.Println("[TIMER] Readiness complete: /readyz -> 200 OK")
-                    isReady.Store(true)
-                })
-            }
+            if livenessSecs == 0 { completeProbe( "live" ); }
+            if livenessSecs > 0 { time.AfterFunc( liveDuration, func() { completeProbe( "live" ) }) }
+
+            if readinessSecs == 0 { completeProbe( "ready" ); }
+            if readinessSecs > 0 { time.AfterFunc( readyDuration, func() { completeProbe( "ready" ) }) }
         })
     } else {
-        if livenessSecs > 0 {
-            time.AfterFunc( liveDuration, func() {
-    	        log.Println("[TIMER] Liveness complete: /healthz -> 200 OK")
-                isLive.Store(true)
-                if readinessSecs > 0 {
-                    time.AfterFunc( readyDuration, func() {
-    	                log.Println("[TIMER] Readiness complete: /readyz -> 200 OK")
-                        isReady.Store(true)
-                    })
-                }
-            })
-        }
-        if readinessSecs > 0 {
-            time.AfterFunc( readyDuration, func() {
-    	        log.Println("[TIMER] Readiness complete: /readyz -> 200 OK")
-                isReady.Store(true)
-            })
+        if livenessSecs == 0 { completeProbe( "live" ); }
+        if livenessSecs > 0 { time.AfterFunc( liveDuration, func() { completeProbe( "live" ) }) }
+
+        if readinessSecs == 0 { completeProbe( "ready" ); }
+        if readinessSecs > 0 { time.AfterFunc( readyDuration, func() { completeProbe( "ready" ) })
         }
     }
 
