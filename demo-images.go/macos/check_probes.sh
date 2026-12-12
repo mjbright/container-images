@@ -22,10 +22,14 @@ CHECK1() {
 }
 
 if [ "$1" = "-loop" ]; then
+    SLEEP=2
+    shift
+    [ -n "$1" ] && SLEEP=$1
+
     while true; do
         echo "---- $(date) ----------------------------------------------------------------------"
         CHECK
-        sleep 1
+        sleep $SLEEP
     done
 fi
 

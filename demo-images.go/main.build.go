@@ -14,12 +14,15 @@ import (
     "net"
     "net/http"
     "os"
+    "reflect"
     "runtime"
     "strings"
     "sync/atomic"
     "time" // Used for Sleep
     // "strconv" // Used to get integer from string
-    "encoding/json"
+    // "encoding/json"
+    "path/filepath"
+    "unsafe"
 )
 
 const (
@@ -51,10 +54,12 @@ var (
     isLive    atomic.Bool
     isReady   atomic.Bool
 
-    /*
-       NODE_NAME must be provided - the intention is to pick it up from the Kubernetes downwardAPI:
-       e.g.
-          # Get NODE_NAME via downwardAPI
+    // Prometheus metrics:
+    metrics_demoapp_requests_200   atomic.Uint64
+    metrics_demoapp_requests_500   atomic.Uint64
+    metrics_demoapp_response_bytes atomic.Uint64
+
+    /* # Get NODE_NAME via downwardAPI
           env:
           - name: NODE_NAME
             valueFrom:
@@ -94,11 +99,6 @@ var (
     startupSecs   int
 
     version bool
-
-    // Prometheus metrics:
-    metrics_demoapp_requests       = 0
-    metrics_demoapp_response_bytes = 0
-    metrics_demoapp_age            = int64(0)
 )
 
 type (
@@ -114,7 +114,145 @@ type (
     }
 )
 
+
+// PrettyPrint dumps any Go object(s) in a readable, indented format.
+// If two arguments are passed and the first is a string, it acts as a label.
+func PrettyPrint(args ...any) {
+	timeNow := time.Now().Format("2006-01-02 15:04:05")
+	caller := "unknown"
+	if _, file, line, ok := runtime.Caller(1); ok {
+		caller = fmt.Sprintf("%s:%d", filepath.Base(file), line)
+	}
+
+	prefix := fmt.Sprintf("[PrettyPrint] %s (%s)", timeNow, caller)
+	fmt.Println(prefix)
+
+	if len(args) == 2 {
+		if label, ok := args[0].(string); ok {
+			fmt.Printf("%s: %s\n\n", label, dumpValue(reflect.ValueOf(args[1]), 0, make(map[uintptr]bool)))
+			return
+		}
+	}
+
+	for i, arg := range args {
+		if len(args) > 1 {
+			fmt.Printf("[%d] ", i)
+		}
+		fmt.Println(dumpValue(reflect.ValueOf(arg), 0, make(map[uintptr]bool)))
+	}
+	fmt.Println()
+}
+
+func dumpValue(v reflect.Value, depth int, visited map[uintptr]bool) string {
+	if !v.IsValid() {
+		return "nil"
+	}
+
+	indent := strings.Repeat("  ", depth)
+	nextIndent := strings.Repeat("  ", depth+1)
+
+	switch v.Kind() {
+	case reflect.Pointer:
+		if v.IsNil() {
+			return fmt.Sprintf("(%s)(nil)", v.Type())
+		}
+		ptr := v.Pointer()
+		if visited[ptr] {
+			return fmt.Sprintf("<cyclic %s @ 0x%x>", v.Type(), ptr)
+		}
+		visited[ptr] = true
+		defer delete(visited, ptr)
+		return "&" + dumpValue(v.Elem(), depth, visited)
+
+	case reflect.Interface:
+		if v.IsNil() {
+			return "nil"
+		}
+		return dumpValue(v.Elem(), depth, visited)
+
+	case reflect.Struct:
+		// Handle common standard library types cleanly
+		if v.Type() == reflect.TypeOf(time.Time{}) && v.CanInterface() {
+			return v.Interface().(time.Time).Format(time.RFC3339)
+		}
+		if v.NumField() == 0 {
+			return fmt.Sprintf("%s{}", v.Type())
+		}
+
+		var sb strings.Builder
+		sb.WriteString(fmt.Sprintf("%s {\n", v.Type()))
+		for i := 0; i < v.NumField(); i++ {
+			fieldType := v.Type().Field(i)
+			fieldVal := v.Field(i)
+
+			// Bypass unexported field restrictions safely
+			if !fieldVal.CanInterface() && fieldVal.CanAddr() {
+				fieldVal = reflect.NewAt(fieldVal.Type(), unsafe.Pointer(fieldVal.UnsafeAddr())).Elem()
+			}
+
+			valStr := "<unaddressable unexported>"
+			if fieldVal.CanInterface() {
+				valStr = dumpValue(fieldVal, depth+1, visited)
+			}
+			sb.WriteString(fmt.Sprintf("%s%s: %s,\n", nextIndent, fieldType.Name, valStr))
+		}
+		sb.WriteString(indent + "}")
+		return sb.String()
+
+	case reflect.Slice, reflect.Array:
+		if v.Kind() == reflect.Slice && v.IsNil() {
+			return fmt.Sprintf("(%s)(nil)", v.Type())
+		}
+		if v.Len() == 0 {
+			return fmt.Sprintf("%s{}", v.Type())
+		}
+
+		var sb strings.Builder
+		sb.WriteString(fmt.Sprintf("%s [\n", v.Type()))
+		for i := 0; i < v.Len(); i++ {
+			sb.WriteString(fmt.Sprintf("%s%s,\n", nextIndent, dumpValue(v.Index(i), depth+1, visited)))
+		}
+		sb.WriteString(indent + "]")
+		return sb.String()
+
+	case reflect.Map:
+		if v.IsNil() {
+			return fmt.Sprintf("(%s)(nil)", v.Type())
+		}
+		if v.Len() == 0 {
+			return fmt.Sprintf("%s{}", v.Type())
+		}
+
+		var sb strings.Builder
+		sb.WriteString(fmt.Sprintf("%s {\n", v.Type()))
+		iter := v.MapRange()
+		for iter.Next() {
+			k := dumpValue(iter.Key(), depth+1, visited)
+			val := dumpValue(iter.Value(), depth+1, visited)
+			sb.WriteString(fmt.Sprintf("%s%s: %s,\n", nextIndent, k, val))
+		}
+		sb.WriteString(indent + "}")
+		return sb.String()
+
+	case reflect.String:
+		return fmt.Sprintf("%q", v.String())
+
+	case reflect.Chan, reflect.Func, reflect.UnsafePointer:
+		if v.IsNil() {
+			return fmt.Sprintf("(%s)(nil)", v.Type())
+		}
+		return fmt.Sprintf("(%s)(0x%x)", v.Type(), v.Pointer())
+
+	default:
+		if v.CanInterface() {
+			return fmt.Sprintf("%v", v.Interface())
+		}
+		return fmt.Sprintf("<%s>", v.Type())
+	}
+}
+
 // From: https://gist.github.com/sfate/9d45f6c5405dc4c9bf63bf95fe6d1a7c
+/*
 func prettyPrint(args ...interface{}) {
     var caller string
 
@@ -141,6 +279,7 @@ func prettyPrint(args ...interface{}) {
         fmt.Printf("%s%s\n", prefix, string(s))
     }
 }
+*/
 
 // Get preferred outbound ip of this machine
 func GetOutboundIP() net.IP {
@@ -194,8 +333,8 @@ func route_echoRequest(w http.ResponseWriter, r *http.Request) {
     respBody := formatRequest(r)
     fmt.Fprintf(w, "%s", respBody)
 
-    metrics_demoapp_requests++
-    metrics_demoapp_response_bytes += len(respBody)
+    metrics_demoapp_requests_200.Add(1)
+    metrics_demoapp_response_bytes.Add(uint64(len(respBody)))
     return
 }
 
@@ -283,8 +422,7 @@ func route_statusCodeTest(w http.ResponseWriter, req *http.Request) {
     //_ = json.NewEncoder(w).Encode(m)
     respBody := fmt.Sprintf("\nWriting status code <%d>\n", num)
     fmt.Fprint(w, respBody)
-    metrics_demoapp_requests++
-    metrics_demoapp_response_bytes += len(respBody)
+    metrics_demoapp_requests_500.Add(1)
 }
 
 // -----------------------------------
@@ -292,27 +430,32 @@ func route_statusCodeTest(w http.ResponseWriter, req *http.Request) {
 //
 // Prometheus Metrics handler
 func route_metrics(w http.ResponseWriter, r *http.Request) {
-    currentTime := time.Now()
-    now_sec := currentTime.Unix()
-    metrics_demoapp_age = now_sec - start_time
+    age := time.Now().Unix() - start_time
+    req200 := metrics_demoapp_requests_200.Load()
+    req500 := metrics_demoapp_requests_500.Load()
+    respBytes := metrics_demoapp_response_bytes.Load()
 
-    templateStr := `# HELP demoapp_age The age in seconds of this instance
-# TYPE demoapp_age counter
-demoapp_age{image="%s"} %v
-# HELP demoapp_requests The total number of processed events
-# TYPE demoapp_requests counter
-demoapp_requests{image="%s"} %d
-# HELP demoapp_response_bytes The total number of processed events
-# TYPE demoapp_response_bytes counter
-demoapp_response_bytes{image="%s"} %d
-`
-    respBody := fmt.Sprintf(templateStr,
-        IMAGE_NAME_VERSION, metrics_demoapp_age,
-        IMAGE_NAME_VERSION, metrics_demoapp_requests,
-        IMAGE_NAME_VERSION, metrics_demoapp_response_bytes)
-    // don't count metrics requests: metrics_demoapp_requests++
-    // don't count metrics requests: metrics_demoapp_response_bytes+=len(respBody)
-    fmt.Fprint(w, respBody)
+    w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+    fmt.Fprintf(w, `# HELP demoapp_info Static metadata about the running demoapp instance
+# TYPE demoapp_info gauge
+demoapp_info{image="%s",version="%s",node="%s"} 1
+# HELP demoapp_age The age in seconds of this instance
+# TYPE demoapp_age gauge
+demoapp_age{image="%s"} %d
+# HELP demoapp_requests_total The total number of processed HTTP requests
+# TYPE demoapp_requests_total counter
+demoapp_requests_total{image="%s",status="200"} %d
+demoapp_requests_total{image="%s",status="500"} %d
+# HELP demoapp_response_bytes_total The total number of response bytes sent
+# TYPE demoapp_response_bytes_total counter
+demoapp_response_bytes_total{image="%s"} %d
+`,
+        IMAGE_NAME_VERSION, IMAGE_VERSION, NODE_NAME,
+        IMAGE_NAME_VERSION, age,
+        IMAGE_NAME_VERSION, req200,
+        IMAGE_NAME_VERSION, req500,
+        IMAGE_NAME_VERSION, respBytes,
+    )
 }
 
 // -----------------------------------
@@ -363,8 +506,8 @@ func route_index(w http.ResponseWriter, r *http.Request) {
         w.Write([]byte(byteContent))
     }
 
-    metrics_demoapp_requests++
-    metrics_demoapp_response_bytes += len(respBody)
+    metrics_demoapp_requests_200.Add(1)
+    metrics_demoapp_response_bytes.Add(uint64(len(respBody)))
     fmt.Fprint(w, respBody)
 }
 
@@ -457,11 +600,12 @@ func getResponseBody(url string, userAgent string, formattedReq string, from str
             NODE_INFO = "[host " + NODE_NAME + "] "
         }
 
+        buildInfo := BUILD_INFO
         if !multilineOP {
-            BUILD_INFO = ""
+            buildInfo = ""
         }
         p1 := fmt.Sprintf("%s%s%s %s%s@%s%s "+"%simage%s%s "+"[getResponseBody] Request from %s%s"+"%s%s"+"%s",
-            BUILD_INFO, NODE_INFO,
+            buildInfo, NODE_INFO,
             hostType, colour_me_yellow, hostName, myIP, colour_me_normal,
             colour_text, colour_me_normal, imageInfo,
             from, fwd,
@@ -538,8 +682,8 @@ func getNetworkInfo() string {
 func route_ping(w http.ResponseWriter, r *http.Request) {
     respBody := fmt.Sprintf("route_ping: hello %s\n", r.RemoteAddr)
 
-    metrics_demoapp_requests++
-    metrics_demoapp_response_bytes += len(respBody)
+    metrics_demoapp_requests_200.Add(1)
+    metrics_demoapp_response_bytes.Add(uint64(len(respBody)))
     w.Write([]byte(respBody))
 }
 
@@ -547,8 +691,8 @@ func route_showVersion(w http.ResponseWriter, r *http.Request) {
     respBody := fmt.Sprintf("version: %s [%s]\nplatform: %s/%s\n",
         DATE_VERSION, IMAGE_NAME_VERSION, runtime.GOOS, runtime.GOARCH)
 
-    metrics_demoapp_requests++
-    metrics_demoapp_response_bytes += len(respBody)
+    metrics_demoapp_requests_200.Add(1)
+    metrics_demoapp_response_bytes.Add(uint64(len(respBody)))
     w.Write([]byte(respBody))
 }
 
@@ -649,7 +793,7 @@ func main() {
     if verbose {
         fmt.Printf("-- I'm feeling verbose ...\n");
         fmt.Printf("-- verbose=%v...\n", verbose)
-        prettyPrint("flags", f)
+        PrettyPrint("flags", f)
         fmt.Printf("-- flag=%v\n", f)
     }
 
